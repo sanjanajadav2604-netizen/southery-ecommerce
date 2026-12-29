@@ -216,7 +216,9 @@ const SoutheryStore = (function () {
         const current = _cart.find(c => String(c.id) === String(id));
         _apiCall('/api/cart/add', 'POST', {
           productId: String(id),
-          quantity: current ? current.qty : 1
+          quantity: current ? current.qty : 1,
+          size: current ? (current.size || 'Standard') : 'Standard',
+          setQuantity: true
         }).catch(e => console.warn('[store] cart update sync failed:', e.message));
       }
     }

@@ -259,6 +259,9 @@
                                     localStorage.setItem('southery_user', JSON.stringify(data.user));
                                     cta.classList.add('hidden');
                                     document.getElementById('account-created-banner').classList.remove('hidden');
+                                } else if (data.requiresLogin) {
+                                    cta.classList.add('hidden');
+                                    if (typeof showToast === 'function') showToast(data.message || 'Account already exists. Please sign in.', 'info');
                                 }
                             } catch (err) {
                                 if (typeof showToast === 'function') showToast(err.message || 'Could not create account.', 'error');
