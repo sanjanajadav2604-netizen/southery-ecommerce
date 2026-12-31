@@ -178,7 +178,7 @@ const SoutheryStore = (function () {
   }
 
   function addToCart(id, qty = 1, size = null) {
-    const prod = getProductById(id);
+    const prod = findProduct(id);
     if (prod) {
       const isUnavailable = prod.stock <= 0 || prod.stockStatus === 'Out of Stock' || prod.stockStatus === 'Coming Soon';
       if (isUnavailable) {
@@ -222,7 +222,7 @@ const SoutheryStore = (function () {
     const index = _cart.findIndex(c => String(c.id) === String(id));
     if (index === -1) return;
 
-    const prod = getProductById(id);
+    const prod = findProduct(id);
     const maxStock = prod && typeof prod.stock === 'number' ? prod.stock : Infinity;
     const nextQty = _cart[index].qty + change;
 
@@ -501,6 +501,27 @@ const SoutheryStore = (function () {
 
   function setProducts(list) {
     _products = list;
+    // Clamp any existing localStorage cart quantities that exceed live stock
+    if (Array.isArray(list) && list.length > 0 && _cart.length > 0) {
+      let changed = false;
+      _cart = _cart.filter(item => {
+        const p = list.find(prod => String(prod.id) === String(item.id));
+        if (!p) return true;
+        if (p.stock <= 0 || p.stockStatus === 'Out of Stock' || p.stockStatus === 'Coming Soon') {
+          changed = true;
+          return false;
+        }
+        if (typeof p.stock === 'number' && item.qty > p.stock) {
+          item.qty = p.stock;
+          changed = true;
+        }
+        return true;
+      });
+      if (changed) {
+        _persistCart();
+        _emit('cart:changed', { action: 'clamp' });
+      }
+    }
     _emit('products:loaded', list);
   }
 
