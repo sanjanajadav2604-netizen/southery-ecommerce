@@ -178,20 +178,40 @@ const SoutheryStore = (function () {
   }
 
   function addToCart(id, qty = 1, size = null) {
+    const prod = getProductById(id);
+    if (prod) {
+      const isUnavailable = prod.stock <= 0 || prod.stockStatus === 'Out of Stock' || prod.stockStatus === 'Coming Soon';
+      if (isUnavailable) {
+        if (typeof window.showToast === 'function') window.showToast(prod.stockStatus === 'Coming Soon' ? 'This item is coming soon.' : 'Sorry, this item is out of stock.', 'error');
+        return;
+      }
+    }
     const itemSize = size || 'Standard';
     // Look for existing item with the SAME id (regardless of old size) — update size + qty
     const existing = _cart.find(c => String(c.id) === String(id));
+    const maxStock = prod && typeof prod.stock === 'number' ? prod.stock : Infinity;
     if (existing) {
-      existing.qty += qty;
+      const nextQty = existing.qty + qty;
+      if (nextQty > maxStock) {
+        existing.qty = maxStock;
+        if (typeof window.showToast === 'function') window.showToast(`Only ${maxStock} available in stock.`, 'error');
+      } else {
+        existing.qty = nextQty;
+      }
       existing.size = itemSize; // always update to the latest selected size
     } else {
-      _cart.push({ id, qty, size: itemSize });
+      const initialQty = Math.min(qty, maxStock);
+      if (qty > maxStock && typeof window.showToast === 'function') {
+        window.showToast(`Only ${maxStock} available in stock.`, 'error');
+      }
+      _cart.push({ id, qty: initialQty, size: itemSize });
     }
     _persistCart();
 
     // Server sync (fire & forget)
     if (_token) {
-      _apiCall('/api/cart/add', 'POST', { productId: String(id), quantity: qty, size: itemSize })
+      const saved = _cart.find(c => String(c.id) === String(id));
+      _apiCall('/api/cart/add', 'POST', { productId: String(id), quantity: saved ? saved.qty : qty, size: itemSize, setQuantity: true })
         .catch(e => console.warn('[store] cart sync failed:', e.message));
     }
 
@@ -202,7 +222,19 @@ const SoutheryStore = (function () {
     const index = _cart.findIndex(c => String(c.id) === String(id));
     if (index === -1) return;
 
-    _cart[index].qty += change;
+    const prod = getProductById(id);
+    const maxStock = prod && typeof prod.stock === 'number' ? prod.stock : Infinity;
+    const nextQty = _cart[index].qty + change;
+
+    if (change > 0 && nextQty > maxStock) {
+      _cart[index].qty = maxStock;
+      if (typeof window.showToast === 'function') window.showToast(`Only ${maxStock} available in stock.`, 'error');
+      _persistCart();
+      _emit('cart:changed', { action: 'update', id, change: 0 });
+      return;
+    }
+
+    _cart[index].qty = nextQty;
     const removed = _cart[index].qty <= 0;
     if (removed) _cart.splice(index, 1);
     _persistCart();

@@ -825,6 +825,7 @@
 
     <script>
         let discount = 0;
+        let appliedCouponCode = '';
         let checkoutTotal = 0;
         let RAZORPAY_KEY = '';
 
@@ -956,7 +957,14 @@
         }
 
         function qvChangeQty(delta) {
-            window._qvTempQty = Math.max(1, window._qvTempQty + delta);
+            const p = window._qvCurrentId ? products.find(prod => String(prod.id) === String(window._qvCurrentId)) : null;
+            const maxStock = p && typeof p.stock === 'number' && p.stock > 0 ? p.stock : Infinity;
+            let next = Math.max(1, window._qvTempQty + delta);
+            if (delta > 0 && next > maxStock) {
+                next = maxStock;
+                if (typeof showToast === 'function') showToast(`Only ${maxStock} available in stock.`, 'error');
+            }
+            window._qvTempQty = next;
             const qtyVal = document.getElementById('qv-qty-val');
             if (qtyVal) qtyVal.innerText = window._qvTempQty;
 
@@ -1061,7 +1069,15 @@
         function updateCheckoutQty(id, delta) {
             const index = cart.findIndex(item => String(item.id) === String(id));
             if (index > -1) {
-                cart[index].qty += delta;
+                const p = products.find(prod => String(prod.id) === String(id));
+                const maxStock = p && typeof p.stock === 'number' ? p.stock : Infinity;
+                const nextQty = cart[index].qty + delta;
+                if (delta > 0 && nextQty > maxStock) {
+                    cart[index].qty = maxStock;
+                    if (typeof showToast === 'function') showToast(`Only ${maxStock} available in stock.`, 'error');
+                } else {
+                    cart[index].qty = nextQty;
+                }
                 if (cart[index].qty < 1) {
                     removeFromCheckout(id);
                 } else {
@@ -1172,25 +1188,33 @@
             if (mFinalItems) mFinalItems.innerHTML = itemsHtml;
         }
 
-        function applyPromo() {
-            const code = document.getElementById('promo-input').value.toUpperCase();
+        async function applyPromo() {
+            const code = document.getElementById('promo-input').value.trim().toUpperCase();
             const msg = document.getElementById('promo-msg');
             msg.classList.remove('hidden');
+
+            if (!code) {
+                discount = 0;
+                appliedCouponCode = '';
+                msg.textContent = 'Please enter a promo code';
+                msg.className = 'text-[10px] mt-1 text-red-500 font-bold';
+                renderSummary();
+                return;
+            }
 
             const subtotalStr = document.getElementById('subtotal').textContent.replace('₹', '').replace(/,/g, '');
             const currentSubtotal = parseInt(subtotalStr) || 0;
 
-            if (code === 'WELCOME10') {
-                discount = 500;
-                msg.textContent = 'Promo Applied: ₹500 discount';
+            try {
+                const data = await apiCall('/api/coupons/validate', 'POST', { code, subtotal: currentSubtotal });
+                discount = Number(data.discountAmount || 0);
+                appliedCouponCode = data.code || code;
+                msg.textContent = data.description || `Promo Applied: ₹${discount} discount`;
                 msg.className = 'text-[10px] mt-1 text-sage font-bold';
-            } else if (code === 'FIRST10') {
-                discount = Math.round(currentSubtotal * 0.1);
-                msg.textContent = `Promo Applied: 10% discount (₹${discount})`;
-                msg.className = 'text-[10px] mt-1 text-sage font-bold';
-            } else {
+            } catch (err) {
                 discount = 0;
-                msg.textContent = 'Invalid promo code';
+                appliedCouponCode = '';
+                msg.textContent = err.message || 'Invalid promo code';
                 msg.className = 'text-[10px] mt-1 text-red-500 font-bold';
             }
             renderSummary();
@@ -1250,6 +1274,7 @@
                     phone: c.phone,
                 },
                 paymentMethod: method === 'cod' ? 'COD' : 'Razorpay',
+                couponCode: appliedCouponCode || undefined,
                 itemsPrice: subtotal,
                 shippingPrice: 0,
                 totalPrice: checkoutTotal,
@@ -1622,7 +1647,7 @@
                     if (phone.replace(/\D/g, '').length < 8 && !email.includes('@')) return;
 
                     const activeCart = (typeof SoutheryStore !== 'undefined' ? SoutheryStore.getCart() : null) || cart || [];
-                    const catalog = (typeof PRODUCTS !== 'undefined' && Array.isArray(PRODUCTS)) ? PRODUCTS : [];
+                    const catalog = (Array.isArray(window.products) && window.products.length ? window.products : (typeof products !== 'undefined' && Array.isArray(products) ? products : []));
                     const items = activeCart.map(ci => {
                         const prod = catalog.find(p => String(p.id) === String(ci.id) || String(p._id) === String(ci.id)) || {};
                         return {
