@@ -1275,6 +1275,13 @@
         }
 
         function redirectAfterOrder(orderId, method, paymentId, serverResult) {
+            try {
+                const sid = localStorage.getItem('southery_checkout_sid');
+                if (sid && typeof apiCall === 'function') {
+                    apiCall('/api/incomplete-carts/' + encodeURIComponent(sid), 'DELETE').catch(() => {});
+                    localStorage.removeItem('southery_checkout_sid');
+                }
+            } catch (_) {}
             const c = getCheckoutCustomer();
             const params = new URLSearchParams({
                 order: orderId.replace(/^#/, ''),
@@ -1600,6 +1607,58 @@
                 window.cart = cart; // keep window.cart in sync for qvSaveEdit
             } catch (e) { cart = []; }
             renderSummary();
+
+            // Incomplete / Abandoned Cart tracking (debounced, non-blocking)
+            (function initIncompleteCartTracker() {
+                let sid = localStorage.getItem('southery_checkout_sid');
+                if (!sid) {
+                    sid = 'chk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 9);
+                    localStorage.setItem('southery_checkout_sid', sid);
+                }
+                let timer = null;
+                function syncIncompleteCart() {
+                    const phone = (document.getElementById('phone')?.value || '').trim();
+                    const email = (document.getElementById('email')?.value || '').trim();
+                    if (phone.replace(/\D/g, '').length < 8 && !email.includes('@')) return;
+
+                    const activeCart = (typeof SoutheryStore !== 'undefined' ? SoutheryStore.getCart() : null) || cart || [];
+                    const catalog = (typeof PRODUCTS !== 'undefined' && Array.isArray(PRODUCTS)) ? PRODUCTS : [];
+                    const items = activeCart.map(ci => {
+                        const prod = catalog.find(p => String(p.id) === String(ci.id) || String(p._id) === String(ci.id)) || {};
+                        return {
+                            name: ci.name || prod.name || 'Jewelry Item',
+                            sku: prod.sku || '',
+                            size: ci.size || 'Standard',
+                            quantity: Number(ci.qty || ci.quantity || 1),
+                            price: Number(ci.price || prod.price || 0),
+                            image: ci.image || (prod.images && prod.images[0]) || ''
+                        };
+                    });
+
+                    const fname = (document.getElementById('fname')?.value || '').trim();
+                    const lname = (document.getElementById('lname')?.value || '').trim();
+                    const payload = {
+                        sessionId: sid,
+                        phone,
+                        email,
+                        name: `${fname} ${lname}`.trim(),
+                        address: (document.getElementById('address')?.value || '').trim(),
+                        city: (document.getElementById('city')?.value || '').trim(),
+                        state: (document.getElementById('state')?.value || '').trim(),
+                        pincode: (document.getElementById('pincode')?.value || '').trim(),
+                        items
+                    };
+                    if (typeof apiCall === 'function') {
+                        apiCall('/api/incomplete-carts', 'POST', payload).catch(() => {});
+                    }
+                }
+                ['phone', 'email', 'fname', 'lname', 'address', 'city', 'state', 'pincode'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (!el) return;
+                    el.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(syncIncompleteCart, 800); });
+                    el.addEventListener('change', () => { clearTimeout(timer); timer = setTimeout(syncIncompleteCart, 400); });
+                });
+            })();
         });
     </script>
 </body>
