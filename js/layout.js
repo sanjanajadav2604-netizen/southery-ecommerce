@@ -763,7 +763,9 @@ function renderCart() {
                         <button onclick="updateCartQty('${c.id}', -${c.qty})" class="text-gray-300 hover:text-red-400 transition-colors">&times;</button>
                     </div>
                     ${c.size && c.size !== 'Standard' ? `<p class="text-[9px] font-bold text-terracotta mb-1 uppercase tracking-wider">Size ${c.size}</p>` : ''}
-                    ${p.stock <= 5 ? `<p class="text-[9px] font-bold text-terracotta mb-1 animate-pulse uppercase tracking-wider">Only ${p.stock} left &bull; Order soon</p>` : ''}
+                    ${(p.stock <= 0 || p.stockStatus === 'Out of Stock')
+                        ? `<p class="text-[9px] font-bold text-red-600 mb-1 uppercase tracking-wider">Out of stock</p>`
+                        : (p.stock <= 5 ? `<p class="text-[9px] font-bold text-terracotta mb-1 animate-pulse uppercase tracking-wider">Only ${p.stock} left &bull; Order soon</p>` : '')}
                     <p class="text-terracotta font-bold text-sm mb-auto">&#8377;${p.price.toLocaleString()}</p>
                     <div class="flex items-center gap-2 mt-2 bg-white px-2 py-1 rounded-lg border border-gray-100 shadow-sm w-fit">
                             <button onclick="updateCartQty('${c.id}', -1)" class="w-6 h-6 flex items-center justify-center text-gray-400 hover:text-terracotta transition-colors">&minus;</button>

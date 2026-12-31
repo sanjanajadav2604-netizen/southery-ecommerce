@@ -1,6 +1,6 @@
 (function () {
   const CACHE_KEY = 'southery_products_cache';
-  const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+  const CACHE_TTL = 15 * 1000; // 15 seconds so admin stock updates reflect promptly
 
   // NOTE: Do NOT reset window.cart or window.wishlist here.
   // Those are owned by SoutheryStore and hydrated from localStorage at parse time.
@@ -50,7 +50,9 @@
           description: p.description,
           images: p.images || [],
           image: (p.images && p.images[0]) || '',
+          video: p.video || '',
           stock: p.stock !== undefined ? p.stock : 0,
+          stockStatus: p.stockStatus || (p.stock === 0 ? 'Out of Stock' : 'In Stock'),
           isFeatured: p.isFeatured || false,
           specs: p.specs || {},
           availableSizes: p.availableSizes || defaultSizes,

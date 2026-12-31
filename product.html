@@ -240,7 +240,7 @@
                                 class="hidden text-[9px] font-bold text-terracotta bg-terracotta/5 px-2 py-1 rounded-md">
                                 Only <span id="stock-count">0</span>!
                             </span>
-                            <span
+                            <span id="stock-status-badge"
                                 class="text-[9px] font-bold text-sage flex items-center gap-1 uppercase tracking-tighter">
                                 <span class="w-1.5 h-1.5 rounded-full bg-sage"></span>
                                 In Stock
@@ -301,10 +301,10 @@
                     </div>
 
                     <div class="flex flex-row gap-2 xs:gap-3">
-                        <button onclick="addToCart(currentId, qty, window.selectedSize)"
+                        <button id="add-to-bag-btn" onclick="addToCart(currentId, qty, window.selectedSize)"
                             class="btn-dynamic btn-base flex-1 py-3 text-[11px] xs:text-xs uppercase tracking-widest font-bold">Add
                             to Bag</button>
-                        <button onclick="buyNow()"
+                        <button id="buy-now-btn" onclick="buyNow()"
                             class="btn-base bg-charcoal text-white hover:bg-black flex-1 py-3 text-[11px] xs:text-xs uppercase tracking-widest font-bold">Buy
                             Now</button>
                     </div>
@@ -967,14 +967,51 @@
             // Render Gallery
             renderGallery(product);
 
-            // Stock Alert Logic
+            // Stock Alert & Status Logic
             const stockAlert = document.getElementById('stock-alert');
             const stockCount = document.getElementById('stock-count');
-            if (product.stock && product.stock <= 10) {
-                stockCount.textContent = product.stock;
-                stockAlert.classList.remove('hidden');
-            } else {
+            const statusBadge = document.getElementById('stock-status-badge');
+            const addBagBtn = document.getElementById('add-to-bag-btn');
+            const buyNowBtn = document.getElementById('buy-now-btn');
+
+            const isComingSoon = product.stockStatus === 'Coming Soon';
+            const isOutOfStock = !isComingSoon && (product.stock <= 0 || product.stockStatus === 'Out of Stock');
+
+            if (isComingSoon) {
                 stockAlert.classList.add('hidden');
+                if (statusBadge) {
+                    statusBadge.className = 'text-[9px] font-bold text-amber-700 flex items-center gap-1 uppercase tracking-tighter';
+                    statusBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-600"></span>Coming Soon';
+                }
+            } else if (isOutOfStock) {
+                stockAlert.classList.add('hidden');
+                if (statusBadge) {
+                    statusBadge.className = 'text-[9px] font-bold text-red-600 flex items-center gap-1 uppercase tracking-tighter';
+                    statusBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-red-600"></span>Out of Stock';
+                }
+            } else {
+                if (statusBadge) {
+                    statusBadge.className = 'text-[9px] font-bold text-sage flex items-center gap-1 uppercase tracking-tighter';
+                    statusBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-sage"></span>In Stock';
+                }
+                if (product.stock > 0 && product.stock <= 10) {
+                    stockCount.textContent = product.stock;
+                    stockAlert.classList.remove('hidden');
+                } else {
+                    stockAlert.classList.add('hidden');
+                }
+            }
+
+            if (isComingSoon || isOutOfStock) {
+                if (addBagBtn) {
+                    addBagBtn.disabled = true;
+                    addBagBtn.textContent = isComingSoon ? 'Coming Soon' : 'Out of Stock';
+                    addBagBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                }
+                if (buyNowBtn) {
+                    buyNowBtn.disabled = true;
+                    buyNowBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                }
             }
 
             // Atelier Specifications Logic
